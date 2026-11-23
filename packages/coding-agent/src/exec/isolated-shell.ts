@@ -177,7 +177,12 @@ export class IsolatedShell {
 	async abort(): Promise<void> {
 		if (this.#closed) return;
 		this.#abortPromise ??= this.#ready.promise
-			.then(() => this.#requestVoid("abort"))
+			.then(() => {
+				if (this.#closed || this.#child.exitCode !== null || this.#child.signalCode !== null) return;
+				// Abort acknowledgement can wait behind the foreground command. The
+				// run promise owns cancellation settlement, so do not wait for it here.
+				void this.#requestVoid("abort").catch(() => undefined);
+			})
 			.finally(() => {
 				this.#abortPromise = undefined;
 			});
